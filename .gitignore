@@ -1,0 +1,6 @@
+.env
+scan.log
+logs/
+data/places.first-try.json
+.claude/
+__pycache__/

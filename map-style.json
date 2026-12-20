@@ -1,0 +1,13 @@
+{
+  "variant": "light",
+  "styles": [
+    { "id": "pointOfInterest", "label": { "visible": false } },
+    { "id": "pointOfInterest.recreation.park", "geometry": { "fillColor": "#dde6d2" } },
+    { "id": "infrastructure.transitStation", "label": { "visible": false } },
+    { "id": "infrastructure.transitStation.railStation", "label": { "visible": true } },
+    { "id": "infrastructure.roadNetwork.roadShield", "label": { "visible": false } },
+    { "id": "natural.land", "geometry": { "fillColor": "#f2f0eb" } },
+    { "id": "natural.water", "geometry": { "fillColor": "#cdd9e0" } },
+    { "id": "infrastructure.building", "geometry": { "fillColor": "#e8e5df" } }
+  ]
+}

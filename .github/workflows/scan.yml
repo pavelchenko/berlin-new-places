@@ -1,0 +1,65 @@
+name: Щоденний скан і деплой
+
+# Щоденне сканування робить Mac (run-daily.sh через launchd) і пушить базу сюди.
+# Кожен push у main перевикладає сайт. Ручний запуск з вкладки Actions може ще й просканувати,
+# якщо в секретах репозиторію є GOOGLE_MAPS_API_KEY.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: scan-and-deploy
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Сканування Мітте
+        run: |
+          if [ -z "$GOOGLE_MAPS_API_KEY" ]; then echo "Немає секрету GOOGLE_MAPS_API_KEY -- пропускаю скан"; exit 0; fi
+          python scanner.py
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+      - name: Зберегти базу
+        run: |
+          git config user.name "scanner-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/places.json
+          git commit -m "Скан $(date -u +%F)" || echo "Без змін"
+          git push
+
+  deploy:
+    needs: scan
+    if: always() && (needs.scan.result == 'success' || needs.scan.result == 'skipped')
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Зібрати сайт
+        run: |
+          mkdir -p site/data
+          cp index.html osm.html site/
+          cp data/places.json site/data/
+          cp config.js site/   # ключ сайту, обмежений адресою pavelchenko.github.io
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

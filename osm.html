@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Нове в Берліні — нові заклади на карті</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root { --bg:#faf8f5; --panel:#fff; --ink:#1d1b19; --muted:#6f6a63; --line:#e8e3dc;
+          --new:#d9480f; --upd:#5c7cfa; --accent:#1d1b19; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif; color:var(--ink); background:var(--bg); }
+  .app { display:grid; grid-template-columns:380px 1fr; height:100vh; }
+  aside { background:var(--panel); border-right:1px solid var(--line); display:flex; flex-direction:column; min-height:0; }
+  header { padding:20px 20px 12px; }
+  h1 { font-size:20px; margin:0 0 4px; letter-spacing:-.01em; }
+  .sub { color:var(--muted); font-size:13px; margin:0; }
+  .controls { padding:4px 20px 16px; display:grid; grid-template-columns:1fr 1fr; gap:10px; border-bottom:1px solid var(--line); }
+  label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+  select, button { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); }
+  .full { grid-column:1 / -1; }
+  .check { flex-direction:row; align-items:center; gap:8px; color:var(--ink); font-size:13px; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); cursor:pointer; font-weight:600; }
+  button.primary:disabled { opacity:.5; cursor:wait; }
+  .status { padding:10px 20px; font-size:13px; color:var(--muted); border-bottom:1px solid var(--line); min-height:40px; }
+  .status b { color:var(--ink); }
+  .status.err { color:#c92a2a; }
+  ul { list-style:none; margin:0; padding:0; overflow:auto; flex:1; }
+  li { padding:12px 20px; border-bottom:1px solid var(--line); cursor:pointer; }
+  li:hover { background:#f6f3ef; }
+  .row { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+  .name { font-weight:600; }
+  .badge { font-size:11px; font-weight:600; padding:2px 7px; border-radius:99px; white-space:nowrap; }
+  .badge.new { background:#fff0e6; color:var(--new); }
+  .badge.upd { background:#edf2ff; color:var(--upd); }
+  .meta { color:var(--muted); font-size:12px; margin-top:2px; }
+  .empty { padding:24px 20px; color:var(--muted); }
+  #map { height:100%; }
+  .legend { position:absolute; z-index:500; right:12px; bottom:24px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:12px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:-1px; }
+  .popup b { font-size:14px; } .popup a { color:var(--upd); }
+  @media (max-width:800px) { .app { grid-template-columns:1fr; grid-template-rows:55vh 45vh; } aside { order:2; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <header>
+      <h1>Нове в Берліні</h1>
+      <p class="sub">Заклади, які нещодавно з'явились на карті OpenStreetMap</p>
+    </header>
+    <div class="controls">
+      <label>Що шукаємо
+        <select id="cat">
+          <option value="cafe">Кав'ярні</option>
+          <option value="restaurant">Ресторани</option>
+          <option value="bar">Бари й паби</option>
+          <option value="fast_food">Фастфуд</option>
+          <option value="ice_cream">Морозиво</option>
+          <option value="bakery">Пекарні</option>
+          <option value="all">Усе їжа й напої</option>
+        </select>
+      </label>
+      <label>За період
+        <select id="days">
+          <option value="7">7 днів</option>
+          <option value="30" selected>30 днів</option>
+          <option value="90">90 днів</option>
+          <option value="180">180 днів</option>
+        </select>
+      </label>
+      <label class="full">Район
+        <select id="area">
+          <option value="">Увесь Берлін</option>
+          <option value="view">Тільки видима частина карти</option>
+          <option>Mitte</option>
+          <option>Friedrichshain-Kreuzberg</option>
+          <option>Pankow</option>
+          <option>Charlottenburg-Wilmersdorf</option>
+          <option>Spandau</option>
+          <option>Steglitz-Zehlendorf</option>
+          <option>Tempelhof-Schöneberg</option>
+          <option>Neukölln</option>
+          <option>Treptow-Köpenick</option>
+          <option>Marzahn-Hellersdorf</option>
+          <option>Lichtenberg</option>
+          <option>Reinickendorf</option>
+        </select>
+      </label>
+      <label class="check full"><input type="checkbox" id="showUpd"> Показувати також оновлені (змінені дані)</label>
+      <button class="primary full" id="go">Сканувати</button>
+    </div>
+    <div class="status" id="status">Обери параметри й натисни «Сканувати».</div>
+    <ul id="list"></ul>
+  </aside>
+  <div style="position:relative">
+    <div id="map"></div>
+    <div class="legend"><span class="dot" style="background:var(--new)"></span>Нове на карті<br><span class="dot" style="background:var(--upd)"></span>Оновлене</div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const ENDPOINTS = ["https://overpass-api.de/api/interpreter"];
+const LABELS = { cafe:"Кав'ярня", restaurant:"Ресторан", bar:"Бар", pub:"Паб", fast_food:"Фастфуд",
+                 ice_cream:"Морозиво", bakery:"Пекарня", biergarten:"Біргартен" };
+const $ = id => document.getElementById(id);
+
+const map = L.map("map").setView([52.515, 13.405], 12);
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+}).addTo(map);
+const layer = L.layerGroup().addTo(map);
+let lastResults = [];
+
+function selectors(cat) {
+  const am = { cafe:'["amenity"="cafe"]', restaurant:'["amenity"="restaurant"]',
+               bar:'["amenity"~"^(bar|pub|biergarten)$"]', fast_food:'["amenity"="fast_food"]',
+               ice_cream:'["amenity"="ice_cream"]' };
+  if (cat === "bakery") return ['["shop"="bakery"]'];
+  if (cat === "all") return ['["amenity"~"^(cafe|restaurant|bar|pub|fast_food|ice_cream|biergarten)$"]', '["shop"="bakery"]'];
+  return [am[cat]];
+}
+
+function buildQuery({ cat, days, area }) {
+  const since = new Date(Date.now() - days * 864e5).toISOString().slice(0, 19) + "Z";
+  let scope, head;
+  if (area === "view") {
+    const b = map.getBounds();
+    scope = `(${b.getSouth()},${b.getWest()},${b.getNorth()},${b.getEast()})`; head = "";
+  } else if (area) {
+    head = `area["name"="${area}"]["admin_level"="9"]["boundary"="administrative"]->.a;`; scope = "(area.a)";
+  } else {
+    head = `area["name"="Berlin"]["admin_level"="4"]->.a;`; scope = "(area.a)";
+  }
+  const parts = selectors(cat).map(s => `nwr${s}(newer:"${since}")${scope};`).join("");
+  return `[out:json][timeout:90];${head}(${parts});out meta center;`;
+}
+
+async function runQuery(q) {
+  const key = "q:" + q, cached = sessionStorage.getItem(key);
+  if (cached) { const c = JSON.parse(cached); if (Date.now() - c.t < 36e5) return c.data; }
+  let lastErr;
+  const waits = [4, 8, 15, 25, 40];
+  for (let attempt = 0; attempt < waits.length; attempt++) {
+    for (const url of ENDPOINTS) {
+      try {
+        const r = await fetch(url, { method:"POST", body:new URLSearchParams({ data:q }) });
+        if (r.ok) { const data = await r.json(); sessionStorage.setItem(key, JSON.stringify({ t:Date.now(), data })); return data; }
+        lastErr = new Error(r.status === 429 || r.status >= 502 ? "Сервер OpenStreetMap зараз перевантажений" : "Помилка " + r.status);
+      } catch (e) { lastErr = e; }
+    }
+    if (attempt === waits.length - 1) break;
+    $("status").textContent = `Сервер OpenStreetMap зайнятий, наступна спроба через ${waits[attempt]} с (${attempt + 2}/${waits.length})…`;
+    await new Promise(res => setTimeout(res, waits[attempt] * 1000));
+  }
+  throw lastErr;
+}
+
+function toPlace(el) {
+  const t = el.tags || {};
+  const lat = el.lat ?? el.center?.lat, lon = el.lon ?? el.center?.lon;
+  const kind = t.amenity || (t.shop === "bakery" ? "bakery" : t.shop);
+  const addr = [t["addr:street"] && `${t["addr:street"]} ${t["addr:housenumber"] || ""}`.trim(), t["addr:postcode"]].filter(Boolean).join(", ");
+  return { id:`${el.type}/${el.id}`, lat, lon, name: t.name || "(без назви)", kind, label: LABELS[kind] || kind,
+           isNew: el.version === 1, ts: el.timestamp, addr, cuisine: t.cuisine, website: t.website || t["contact:website"],
+           hours: t.opening_hours, user: el.user };
+}
+
+const fmtDate = s => new Date(s).toLocaleDateString("uk-UA", { day:"numeric", month:"short" });
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+
+function render() {
+  const showUpd = $("showUpd").checked;
+  const items = lastResults.filter(p => p.isNew || showUpd).sort((a, b) => (b.isNew - a.isNew) || b.ts.localeCompare(a.ts));
+  layer.clearLayers(); const list = $("list"); list.innerHTML = "";
+  const nNew = lastResults.filter(p => p.isNew).length, nUpd = lastResults.length - nNew;
+  $("status").innerHTML = `Знайдено <b>${nNew}</b> нових` + (showUpd ? ` і <b>${nUpd}</b> оновлених` : ` (ще ${nUpd} оновлених приховано)`);
+  if (!items.length) { list.innerHTML = `<div class="empty">Нічого нового за цей період. Спробуй довший період, інший район або увімкни «оновлені».</div>`; return; }
+  const markers = [];
+  for (const p of items) {
+    if (p.lat == null) continue;
+    const m = L.circleMarker([p.lat, p.lon], { radius: p.isNew ? 8 : 6, color:"#fff", weight:2,
+      fillColor: p.isNew ? "#d9480f" : "#5c7cfa", fillOpacity: .95 }).addTo(layer);
+    m.bindPopup(`<div class="popup"><b>${esc(p.name)}</b><br>${esc(p.label)}${p.cuisine ? " · " + esc(p.cuisine) : ""}<br>
+      ${p.addr ? esc(p.addr) + "<br>" : ""}${p.hours ? "🕒 " + esc(p.hours) + "<br>" : ""}
+      ${p.isNew ? "Додано" : "Змінено"} ${fmtDate(p.ts)}<br>
+      ${p.website ? `<a href="${esc(p.website)}" target="_blank" rel="noopener">Сайт</a> · ` : ""}
+      <a href="https://www.openstreetmap.org/${p.id}" target="_blank" rel="noopener">На OSM</a> ·
+      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + " " + p.lat + "," + p.lon)}" target="_blank" rel="noopener">Google Maps</a></div>`);
+    markers.push(m);
+    const li = document.createElement("li");
+    li.innerHTML = `<div class="row"><span class="name">${esc(p.name)}</span>
+      <span class="badge ${p.isNew ? "new" : "upd"}">${p.isNew ? "нове" : "оновлено"} · ${fmtDate(p.ts)}</span></div>
+      <div class="meta">${esc(p.label)}${p.cuisine ? " · " + esc(p.cuisine) : ""}${p.addr ? " · " + esc(p.addr) : ""}</div>`;
+    li.onclick = () => { map.setView([p.lat, p.lon], 17); m.openPopup(); };
+    list.appendChild(li);
+  }
+  if (markers.length && $("area").value !== "view") map.fitBounds(L.featureGroup(markers).getBounds().pad(.1), { maxZoom:15 });
+}
+
+async function scan() {
+  const opts = { cat:$("cat").value, days:+$("days").value, area:$("area").value };
+  $("go").disabled = true; $("status").className = "status"; $("status").textContent = "Сканую карту…";
+  try {
+    const data = await runQuery(buildQuery(opts));
+    lastResults = data.elements.map(toPlace);
+    render();
+  } catch (e) {
+    $("status").className = "status err"; $("status").textContent = (e.message || "Не вдалося отримати дані") + ". Спробуй за хвилину.";
+  } finally { $("go").disabled = false; }
+}
+
+$("go").onclick = scan;
+$("showUpd").onchange = () => lastResults.length && render();
+</script>
+</body>
+</html>
